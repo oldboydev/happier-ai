@@ -1,0 +1,166 @@
+# Happier da StreetDev
+
+O [relay oficial com interface web](https://docs.happier.dev/self-hosting/docker)
+usará `https://happier.streetdev.com.br`. Os agentes, seus logins e os
+repositórios ficam nos dois PCs Windows. O celular controla as sessões pelo
+mesmo relay. Use essa URL para **servidor e interface** em todos os clientes.
+
+## Validar antes de publicar
+
+Na raiz do repositório, com Python 3.8+ e Docker Compose v2, execute
+`python3 deploy/happier/verificar.py`. O verificador renderiza o Compose com
+valores fictícios e testa cada variável obrigatória ausente e vazia. Ele
+dispensa o daemon e não inicia a imagem.
+
+Para testar a inicialização, use Bash com Docker local e Compose com `--wait`.
+O Docker pode baixar a imagem. O contêiner fica sem rede externa e sem portas
+publicadas. Execute o bloco inteiro. A limpeza remove **apenas o projeto
+descartável e seu volume**.
+
+```bash
+(
+  set -eu
+  projeto="happier-teste-$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
+  export HANDY_MASTER_SECRET=apenas-para-teste-isolado-sem-dados-reais
+  export GITHUB_CLIENT_ID=teste-id GITHUB_CLIENT_SECRET=teste-secret
+  export HAPPIER_SERVER_TRUST_PROXY=false
+  teste_happier() {
+    docker compose --env-file /dev/null -p "$projeto" -f deploy/happier/compose.yaml -f - "$@" <<'YAML'
+services: {happier: {network_mode: none, restart: "no"}}
+YAML
+  }
+  trap 'teste_happier down --volumes' EXIT
+  teste_happier up -d --wait --wait-timeout 180
+  teste_happier exec -T happier curl -fsS http://127.0.0.1:3005/v1/features
+)
+```
+
+Confira os campos de `/v1/features` abaixo. O teste isolado não valida TLS,
+OAuth real nem conectividade entre dispositivos.
+
+## Implantar somente após autorização
+
+1. Confira a disponibilidade do subdomínio, os registros A/AAAA e a ausência
+   de outra rota para esse endereço. Aponte o DNS ao proxy do Coolify. Preserve
+   o proxy compartilhado e os outros serviços, sem reiniciá-los.
+2. Crie uma [OAuth App do GitHub](https://docs.happier.dev/self-hosting/auth-github)
+   em **Settings → Developer settings → OAuth Apps**. Use a URL da StreetDev
+   como *Homepage URL* e exatamente
+   `https://happier.streetdev.com.br/v1/oauth/github/callback` como
+   *Authorization callback URL*. Deixe *Device Flow* desligado.
+3. No Coolify, crie uma [aplicação Docker Compose via Git](https://coolify.io/docs/applications/builds/docker-compose)
+   de [oldboydev/happier-ai](https://github.com/oldboydev/happier-ai).
+   Use a branch `feat/happier-coolify` no commit revisado. Desative deploy
+   automático e previews de PR. Só mude para `main` após o merge autorizado.
+   Defina *Base Directory* como `/deploy/happier` e *Docker Compose Location*
+   como `/compose.yaml`.
+4. Em [Environment Variables](https://coolify.io/docs/applications/configuration/environment-variables),
+   configure os três valores em produção, **somente em runtime**. Bloqueie os
+   segredos no painel e guarde uma cópia em cofre. Mantenha [.env.example](.env.example)
+   vazio. Nunca grave um `.env` real no repositório nem publique logs, QR codes
+   ou saídas de `docker compose config` com credenciais.
+
+   | Variável | Valor |
+   | --- | --- |
+   | `HANDY_MASTER_SECRET` | Gere 32 bytes aleatórios em hexadecimal no cofre. Preserve o valor entre implantações. |
+   | `GITHUB_CLIENT_ID` | Client ID da OAuth App |
+   | `GITHUB_CLIENT_SECRET` | Client secret da mesma OAuth App |
+
+5. Em *Domains*, selecione `happier` e configure
+   `https://happier.streetdev.com.br:3005`. O sufixo indica a porta interna
+   ao Coolify. Remova domínios gerados para essa aplicação e use HTTPS em 443
+   nos clientes. Não publique a porta 3005 no host. Preserve o upgrade de
+   [WebSocket em `/v1/updates`](https://docs.happier.dev/self-hosting/env).
+   `HAPPIER_SERVER_TRUST_PROXY` começa como `false`, o que pode agrupar limites
+   por IP. Para distinguir clientes, informe somente o IP interno verificado
+   do proxy que saneia os cabeçalhos. Evite `true` e a sub-rede compartilhada.
+6. Confira no Compose carregado uma única instância de
+   `happierdev/relay-server:stable` fixada por digest, SQLite e arquivos em
+   `happier-data:/data`, 1 vCPU, 1 GiB e rotação de logs. Acione **Deploy**
+   manualmente e aguarde o estado saudável.
+
+## Validar o acesso e parear
+
+1. Confira o certificado HTTPS, a interface em `/` e HTTP 200 em `/ready`.
+   Em `GET /v1/features`, confira os campos sob `capabilities`.
+
+   | Campo | Esperado |
+   | --- | --- |
+   | `server.canonicalServerUrl` e `server.webappUrl` | `https://happier.streetdev.com.br` |
+   | `oauth.providers.github.configured` | `true` |
+   | `auth.login.requiredProviders` | `["github"]` |
+   | `auth.providers.github.restrictions.usersAllowlist` | `true` |
+   | `auth.signup.methods` | Apenas `github` habilitado, `anonymous` desabilitado |
+   | `encryption.storagePolicy` | `required_e2ee` |
+
+2. No navegador do PC A, confirme que não há cadastro anônimo. Teste a
+   recusa de outro login GitHub com uma conta de teste autorizada
+   (`403 not-eligible`). Use **Continue with GitHub** uma única vez com
+   `oldboydev` e confirme o retorno à StreetDev. Guarde a **Secret Key**
+   da conta em cofre separado do servidor. Nem o GitHub nem o backup de
+   `/data` recuperam essa chave.
+3. No [aplicativo móvel](https://docs.happier.dev/getting-started/get-the-apps),
+   selecione o relay da StreetDev antes de entrar. No PC A, use **Add your
+   phone**. No celular, use **Restore account** para ler o QR. No navegador
+   do PC B, selecione o mesmo relay e restaure a conta aprovando o QR pelo
+   celular. Para [recuperar o acesso](https://docs.happier.dev/accounts/device-linking-and-restore)
+   sem um aparelho conectado, use **Restore with Secret Key Instead**.
+4. Em cada Windows, instale e autentique o agente local e instale a
+   [CLI oficial](https://docs.happier.dev/apps/cli). Se o instalador iniciar
+   a configuração, escolha o relay próprio. Em PowerShell, execute a
+   [configuração](https://docs.happier.dev/self-hosting) e confira o
+   [perfil ativo e os daemons](https://docs.happier.dev/accounts/multi-server).
+
+   ```powershell
+   happier setup --relay https://happier.streetdev.com.br
+   happier server current
+   happier daemon status --all
+   ```
+
+   Aprove cada terminal separadamente no cliente já autenticado, conferindo
+   o endereço e a máquina. Use o QR de conexão do terminal apenas nessa etapa.
+   Verifique os dois PCs online, com nomes distintos, sem daemon na Happier
+   Cloud. Mantenha os PCs acordados enquanto precisar do acesso remoto.
+
+## Privacidade
+
+- A [criptografia ponta a ponta](https://docs.happier.dev/security) protege
+  as conversas. O relay vê metadados de sincronização. Não crie
+  [links públicos](https://docs.happier.dev/accounts/session-sharing).
+  Eles permitem leitura a quem receber a URL mesmo com o cadastro restrito.
+- O Compose desativa ping da instância, Sentry central, relatórios de bugs,
+  planos e ofertas de apoio. Nos [clientes oficiais](https://docs.happier.dev/legal/privacy),
+  desligue **Analytics** e **Crash reports** em **Settings → Account → Privacy**.
+- Deixe voz, [push](https://docs.happier.dev/extras/notifications-setup) e
+  integrações opcionais desligadas até revisar os destinos. O texto das
+  notificações dos PCs pode passar por Expo, Apple ou Google sem criptografia
+  ponta a ponta. GitHub OAuth e os provedores dos agentes continuam externos.
+
+## Aceite após o deploy
+
+- [ ] Verifique o upgrade WebSocket (HTTP 101) e que interface, API e
+      conexões em tempo real usam o domínio próprio. Repita os testes com o
+      acesso à Happier Cloud bloqueado nos clientes de teste.
+- [ ] Em pastas descartáveis, abra uma sessão no PC A e outra no B. Pelo
+      navegador do A, peça ao B que crie `teste-b.txt`. Faça o inverso com
+      `teste-a.txt`. Confirme localmente que cada arquivo só existe no destino.
+- [ ] Desligue o Wi-Fi do celular. Pela rede móvel, acompanhe ambos os chats,
+      envie comandos distintos e aprove ou negue uma solicitação de teste.
+      Confira que as respostas ficam nas sessões corretas.
+- [ ] Reinicie apenas o relay. Confira reconexão, histórico legível, máquinas
+      pareadas, volume montado e consumo de CPU, RAM e disco na VPS.
+
+## Backup, atualização e reversão
+
+Antes de atualizar, registre o commit, digest, nome real do volume no Coolify
+e referência dos segredos no cofre. Pare apenas o Happier. Copie **todo o
+volume** com o SQLite parado, preservando permissões e proprietários. Cifre a
+cópia, guarde-a fora da VPS e teste a restauração em volume isolado. Valide o
+novo digest com dados sintéticos antes de trocar a imagem.
+
+Se houver falha, pare o Happier e preserve o volume atual. Restaure o backup
+anterior em volume vazio e monte-o em `/data` com o commit, digest e chave
+mestra correspondentes. Uma migração pode impedir o uso do banco novo com a
+imagem antiga. Confirme a montagem antes de iniciar e repita o aceite. A
+restauração retorna os dados à hora da cópia. Nunca use `down --volumes`
+em produção.

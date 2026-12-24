@@ -1,0 +1,50 @@
+services:
+  happier:
+    image: happierdev/relay-server:stable@sha256:4a40574b2fa700703cdcf0a5ec784d40ea93357a945e94bf3643abd4b15153aa
+    restart: unless-stopped
+    cpus: 1.0
+    mem_limit: 1g
+    expose:
+      - "3005"
+    volumes:
+      - happier-data:/data
+    environment:
+      PORT: "3005"
+      HAPPIER_SERVER_FLAVOR: light
+      HAPPIER_DB_PROVIDER: sqlite
+      HAPPIER_FILES_BACKEND: local
+      HAPPIER_SERVER_LIGHT_DATA_DIR: /data
+      HANDY_MASTER_SECRET: "${HANDY_MASTER_SECRET:?}"
+
+      HAPPIER_PUBLIC_SERVER_URL: https://happier.streetdev.com.br
+      HAPPIER_WEBAPP_URL: https://happier.streetdev.com.br
+      HAPPIER_SERVER_TRUST_PROXY: "${HAPPIER_SERVER_TRUST_PROXY:-false}"
+
+      HAPPIER_FEATURE_ENCRYPTION__STORAGE_POLICY: required_e2ee
+      AUTH_ANONYMOUS_SIGNUP_ENABLED: "false"
+      AUTH_SIGNUP_PROVIDERS: github
+      AUTH_REQUIRED_LOGIN_PROVIDERS: github
+      AUTH_GITHUB_ALLOWED_USERS: oldboydev
+      GITHUB_CLIENT_ID: "${GITHUB_CLIENT_ID:?}"
+      GITHUB_CLIENT_SECRET: "${GITHUB_CLIENT_SECRET:?}"
+      GITHUB_REDIRECT_URL: https://happier.streetdev.com.br/v1/oauth/github/callback
+
+      HAPPIER_INSTANCE_PING: "0"
+      HAPPIER_SENTRY_USE_CENTRAL_DSN: "0"
+      HAPPIER_FEATURE_BUG_REPORTS__ENABLED: "0"
+      HAPPIER_FEATURE_PLANS__ENABLED: "0"
+      HAPPIER_FEATURE_SUPPORTER__ENABLED: "0"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3005/ready"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  happier-data:

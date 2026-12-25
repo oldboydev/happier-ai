@@ -105,22 +105,70 @@ OAuth real nem conectividade entre dispositivos.
    do PC B, selecione o mesmo relay e restaure a conta aprovando o QR pelo
    celular. Para [recuperar o acesso](https://docs.happier.dev/accounts/device-linking-and-restore)
    sem um aparelho conectado, use **Restore with Secret Key Instead**.
-4. Em cada Windows, instale e autentique o agente local e instale a
-   [CLI oficial](https://docs.happier.dev/apps/cli). Se o instalador iniciar
-   a configuração, escolha o relay próprio. Em PowerShell, execute a
-   [configuração](https://docs.happier.dev/self-hosting) e confira o
-   [perfil ativo e os daemons](https://docs.happier.dev/accounts/multi-server).
+4. Em cada PC Windows, instale e autentique o agente local. Instale a
+   [CLI oficial](https://docs.happier.dev/apps/cli) e escolha o relay próprio
+   se o instalador perguntar. Os comandos abaixo foram testados na versão
+   0.2.28. No PowerShell do usuário que executará o agente, confira se o
+   perfil ativo é `StreetDev` e se ambas as URLs apontam para o domínio próprio.
 
    ```powershell
-   happier setup --relay https://happier.streetdev.com.br
+   happier server add --name StreetDev --server-url https://happier.streetdev.com.br --webapp-url https://happier.streetdev.com.br --use
    happier server current
+   happier --server StreetDev auth status
+   ```
+
+5. Se a autenticação estiver pendente, execute o comando abaixo. Confira o
+   servidor e a máquina antes de aprovar cada terminal pelo celular. O QR é
+   confidencial.
+
+   ```powershell
+   happier --server StreetDev auth login --method mobile --no-open --wait-timeout 900
+   ```
+
+   Confirme a autenticação e confira as sessões ativas.
+
+   ```powershell
+   happier --server StreetDev auth status
+   happier --server StreetDev daemon list
+   ```
+
+6. Confira o Agendador de Tarefas do Windows. Se houver serviço de outro
+   perfil ou tarefa padrão do Happier, pare para revisar sem sobrescrever
+   nada. Se o serviço StreetDev já estiver instalado, pule para a verificação.
+   Caso contrário, instale o serviço para iniciar no login deste usuário.
+   Se houver daemon manual, acrescente `--takeover` apenas depois de confirmar
+   que não há sessões ativas.
+
+   ```powershell
+   happier --server StreetDev service install --instance StreetDev --mode user --autostart at-login
+   ```
+
+   Verifique o serviço e os daemons agora e no próximo login do Windows.
+
+   ```powershell
+   happier --server StreetDev service status --instance StreetDev
    happier daemon status --all
    ```
 
-   Aprove cada terminal separadamente no cliente já autenticado, conferindo
-   o endereço e a máquina. Use o QR de conexão do terminal apenas nessa etapa.
-   Verifique os dois PCs online, com nomes distintos, sem daemon na Happier
-   Cloud. Mantenha os PCs acordados enquanto precisar do acesso remoto.
+   Confira os dois PCs online com nomes distintos e sem daemon na Happier
+   Cloud. Mantenha os PCs acordados e os usuários conectados durante o acesso
+   remoto.
+
+7. Abra uma sessão de teste em uma pasta descartável. Se o painel detectar
+   a CLI mas o serviço não conseguir iniciá-la, confira os caminhos com
+   `Get-Command codex.exe, claude.exe`. O Agendador pode usar um PATH diferente
+   do terminal. Para cada agente instalado, aponte a variável abaixo para o
+   executável conferido. Prefira um caminho estável. Quando uma atualização
+   mudar a pasta do aplicativo, atualize a variável correspondente.
+
+   ```powershell
+   [Environment]::SetEnvironmentVariable('HAPPIER_CODEX_PATH', (Get-Command codex.exe -ErrorAction Stop).Source, 'User')
+   [Environment]::SetEnvironmentVariable('HAPPIER_CLAUDE_PATH', (Get-Command claude.exe -ErrorAction Stop).Source, 'User')
+   ```
+
+   Quando não houver sessões em andamento, execute
+   `happier --server StreetDev service restart --instance StreetDev` e repita
+   o teste. Confira a resposta também no cliente web.
 
 ## Privacidade
 

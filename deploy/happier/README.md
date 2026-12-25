@@ -217,6 +217,38 @@ Use perfis individuais para manter a cobrança separada. Evite grupos com
 troca automática. A seleção de contas não restringe o acesso aos arquivos
 do mesmo usuário Windows.
 
+### Verificar os perfis no Windows
+
+Dois perfis podem usar a mesma assinatura. Antes de confirmar contas
+distintas, confira o login e o espaço de trabalho na OpenAI. Na autorização
+do segundo perfil, selecione **Usar outra conta** se o navegador oferecer a
+conta já conectada. Não publique identificadores pessoais nos testes.
+
+Se o chat funcionar mas a leitura de arquivos retornar `blocked by policy`,
+confira o modo de [sandbox do Windows](https://developers.openai.com/codex/windows/).
+No perfil isolado, o Codex pode iniciar sem a configuração local. Na CLI
+0.180.0, teste o MXC antes de criar a configuração. Execute em uma pasta
+de teste, com o perfil e a instância corretos. O exemplo usa o diretório
+padrão do Happier 0.2.28 e um perfil individual.
+
+```powershell
+$cli = [Environment]::GetEnvironmentVariable('HAPPIER_CODEX_PATH', 'User')
+if (-not $cli -or -not (Test-Path -LiteralPath $cli -PathType Leaf)) { throw 'Verifique a CLI.' }
+& $cli -c 'windows.sandbox="mxc"' sandbox --include-managed-config --permission-profile ':read-only' -- "$env:WINDIR\System32\cmd.exe" /d /c echo MXC_OK
+if ($LASTEXITCODE -ne 0) { throw 'MXC indisponível. Confira a política do computador.' }
+$base = Join-Path $HOME '.happier\servers\StreetDev\daemon\connected-services\homes\openai-codex'
+$perfil = Join-Path $base 'secundaria\codex\codex-home'
+$config = Join-Path $perfil 'config.toml'
+if (-not (Test-Path -LiteralPath $perfil -PathType Container)) { throw 'Confira o perfil criado pelo Happier.' }
+if (Test-Path -LiteralPath $config) { throw 'Preserve a configuração existente.' }
+New-Item -ItemType File -Path $config -Value ("[windows]`r`n" + 'sandbox = "mxc"' + "`r`n")
+```
+
+Abra uma nova sessão com esse perfil. Teste duas sessões simultâneas em
+modo somente leitura, em pastas distintas com arquivos de mesmo nome e
+conteúdo diferente. Confira cada resposta e encerre somente as provas.
+Mantenha as restrições de permissões e rede durante o teste.
+
 ## Privacidade
 
 - A [criptografia ponta a ponta](https://docs.happier.dev/security) protege

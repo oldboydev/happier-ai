@@ -154,21 +154,68 @@ OAuth real nem conectividade entre dispositivos.
    Cloud. Mantenha os PCs acordados e os usuários conectados durante o acesso
    remoto.
 
-7. Abra uma sessão de teste em uma pasta descartável. Se o painel detectar
-   a CLI mas o serviço não conseguir iniciá-la, confira os caminhos com
-   `Get-Command codex.exe, claude.exe`. O Agendador pode usar um PATH diferente
-   do terminal. Para cada agente instalado, aponte a variável abaixo para o
-   executável conferido. Prefira um caminho estável. Quando uma atualização
-   mudar a pasta do aplicativo, atualize a variável correspondente.
+7. Para o [Codex](https://docs.happier.dev/agents/codex), use a CLI gerenciada
+   pelo Happier. Ela tem ciclo de atualização próprio. A pasta `current` mantém
+   o mesmo caminho quando a Microsoft Store troca a versão do aplicativo.
+   No PowerShell do usuário, com o diretório padrão do Happier, execute o
+   bloco abaixo. Antes de substituir um caminho personalizado, confira seu
+   valor atual. Se a CLI gerenciada já existe, pule a instalação.
 
    ```powershell
-   [Environment]::SetEnvironmentVariable('HAPPIER_CODEX_PATH', (Get-Command codex.exe -ErrorAction Stop).Source, 'User')
-   [Environment]::SetEnvironmentVariable('HAPPIER_CLAUDE_PATH', (Get-Command claude.exe -ErrorAction Stop).Source, 'User')
+   $cli = Join-Path $HOME '.happier\tools\providers\codex\current\bin\codex.exe'
+   if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) {
+       happier --server StreetDev install provider codex
+       if ($LASTEXITCODE -ne 0) { throw 'Instalação do Codex falhou.' }
+   }
+   if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) { throw 'CLI gerenciada ausente.' }
+   & $cli --version
+   if ($LASTEXITCODE -ne 0) { throw 'Falha ao executar a CLI gerenciada.' }
+   [Environment]::SetEnvironmentVariable('HAPPIER_CODEX_PATH', $cli, 'User')
+   $env:HAPPIER_CODEX_PATH = $cli
    ```
 
-   Quando não houver sessões em andamento, execute
-   `happier --server StreetDev service restart --instance StreetDev` e repita
-   o teste. Confira a resposta também no cliente web.
+   Para o Claude, se necessário, aponte `HAPPIER_CLAUDE_PATH` para o executável
+   local verificado. Sem sessões em andamento, execute
+   `happier --server StreetDev service restart --instance StreetDev`.
+   Abra uma sessão em pasta descartável e confira a resposta no cliente web.
+   Para reverter, restaure o valor anterior da variável do usuário, abra um
+   novo terminal e reinicie o serviço quando estiver ocioso.
+
+## Várias contas do Codex
+
+O login GitHub autoriza acesso à StreetDev. As assinaturas ChatGPT são
+selecionadas por sessão. **Native** usa o login local de cada máquina.
+Em **Configurações → Serviços conectados → Compartilhamento de estado do
+provedor**, localize **Codex**. Selecione **Manter configuração isolada**
+e desligue **Compartilhamento de sessões e estado do Codex**. Isso separa
+o estado local do provedor. O histórico do Happier continua na mesma conta
+da StreetDev.
+
+Para usar outra assinatura em ambos os PCs, crie um perfil de
+[serviços conectados](https://docs.happier.dev/accounts/connected-services)
+com um identificador exclusivo. Confirme o domínio próprio e a exigência
+de E2EE antes de conectar. Autorize o código temporário diretamente na
+OpenAI com a conta desejada. Não compartilhe o código nem copie `auth.json`.
+
+```powershell
+happier --server StreetDev server current
+happier --server StreetDev connect codex --device --profile secundaria
+happier --server StreetDev connect status
+```
+
+Em **Nova sessão**, escolha Codex e confira o perfil em **Autenticação**.
+Na CLI, execute uma das opções abaixo. Substitua `secundaria` pelo nome
+do perfil autorizado. Um identificador explícito ausente deve impedir a
+abertura da sessão.
+
+```powershell
+happier --server StreetDev codex --auth native
+happier --server StreetDev codex --auth cs:openai-codex:profile:secundaria
+```
+
+Use perfis individuais para manter a cobrança separada. Evite grupos com
+troca automática. A seleção de contas não restringe o acesso aos arquivos
+do mesmo usuário Windows.
 
 ## Privacidade
 

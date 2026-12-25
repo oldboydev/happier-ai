@@ -100,11 +100,20 @@ OAuth real nem conectividade entre dispositivos.
    da conta em cofre separado do servidor. Nem o GitHub nem o backup de
    `/data` recuperam essa chave.
 3. No [aplicativo móvel](https://docs.happier.dev/getting-started/get-the-apps),
-   selecione o relay da StreetDev antes de entrar. No PC A, use **Add your
-   phone**. No celular, use **Restore account** para ler o QR. No navegador
-   do PC B, selecione o mesmo relay e restaure a conta aprovando o QR pelo
-   celular. Para [recuperar o acesso](https://docs.happier.dev/accounts/device-linking-and-restore)
-   sem um aparelho conectado, use **Restore with Secret Key Instead**.
+   confira se o relay selecionado é `https://happier.streetdev.com.br`.
+
+   - **Celular já conectado à conta da StreetDev** — mantenha o login.
+     Após parear o PC, confira **Máquinas** e abra uma sessão de teste. O leitor
+     para vincular dispositivos ou terminais rejeita o QR de **Adicionar
+     seu telefone** com a mensagem “URL de autenticação inválida”.
+   - **Celular sem sessão** — no PC A, abra **Configurações → Adicionar
+     seu telefone**. No celular, use **Restaurar conta** para ler esse QR.
+     Se aparecer um código de confirmação, compare-o nos dois dispositivos
+     e aprove o pedido no PC A.
+   - **Novo navegador no PC B** — selecione o mesmo relay e restaure a
+     conta aprovando o QR pelo celular. Para [recuperar o acesso](https://docs.happier.dev/accounts/device-linking-and-restore)
+     sem um aparelho conectado, use **Restore with Secret Key Instead**.
+
 4. Em cada PC Windows, instale e autentique o agente local. Instale a
    [CLI oficial](https://docs.happier.dev/apps/cli) e escolha o relay próprio
    se o instalador perguntar. Os comandos abaixo foram testados na versão

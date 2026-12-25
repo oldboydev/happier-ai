@@ -191,31 +191,39 @@ e desligue **Compartilhamento de sessões e estado do Codex**. Isso separa
 o estado local do provedor. O histórico do Happier continua na mesma conta
 da StreetDev.
 
-Para usar outra assinatura em ambos os PCs, crie um perfil de
+Para escolher as mesmas contas nos dois PCs, use um perfil de
 [serviços conectados](https://docs.happier.dev/accounts/connected-services)
-com um identificador exclusivo. Confirme o domínio próprio e a exigência
-de E2EE antes de conectar. Autorize o código temporário diretamente na
-OpenAI com a conta desejada. Não compartilhe o código nem copie `auth.json`.
+por conta OpenAI. Confira primeiro os perfis existentes em **Serviços
+conectados**. Autorize somente os que faltarem, uma vez na conta da StreetDev.
+O exemplo usa `secundaria` e `conta2`. Confirme o domínio próprio e a exigência
+de E2EE. Execute um comando de conexão por vez. Digite o código temporário
+na OpenAI com a conta correspondente. Não compartilhe o código nem copie
+`auth.json`.
 
 ```powershell
 happier --server StreetDev server current
 happier --server StreetDev connect codex --device --profile secundaria
-happier --server StreetDev connect status
+happier --server StreetDev connect codex --device --profile conta2
 ```
 
-Em **Nova sessão**, escolha Codex e confira o perfil em **Autenticação**.
-Na CLI, execute uma das opções abaixo. Substitua `secundaria` pelo nome
-do perfil autorizado. Um identificador explícito ausente deve impedir a
-abertura da sessão.
+Em **Iniciar nova sessão**, confira a máquina e a pasta, selecione **Codex**
+e abra **Auth CLI**. Em **Codex da OpenAI**, selecione o perfil pelo nome
+e confira o e-mail antes de enviar. Para usar a outra conta em paralelo,
+abra outra sessão e escolha o segundo perfil. **Autenticação nativa do
+backend** usa o login local, que pode variar de um PC para o outro.
+
+Na CLI, abra um terminal em cada pasta de trabalho e execute um dos
+comandos em cada terminal. Substitua os nomes pelos perfis autorizados.
+Um identificador explícito inexistente deve impedir a abertura da sessão.
 
 ```powershell
-happier --server StreetDev codex --auth native
 happier --server StreetDev codex --auth cs:openai-codex:profile:secundaria
+happier --server StreetDev codex --auth cs:openai-codex:profile:conta2
 ```
 
-Use perfis individuais para manter a cobrança separada. Evite grupos com
-troca automática. A seleção de contas não restringe o acesso aos arquivos
-do mesmo usuário Windows.
+Para usar o login local, execute `happier --server StreetDev codex --auth native`.
+Evite grupos com troca automática se precisar manter a conta escolhida.
+A seleção de contas não restringe o acesso aos arquivos do mesmo usuário Windows.
 
 ### Verificar os perfis no Windows
 
@@ -244,10 +252,18 @@ if (Test-Path -LiteralPath $config) { throw 'Preserve a configuração existente
 New-Item -ItemType File -Path $config -Value ("[windows]`r`n" + 'sandbox = "mxc"' + "`r`n")
 ```
 
-Abra uma nova sessão com esse perfil. Teste duas sessões simultâneas em
-modo somente leitura, em pastas distintas com arquivos de mesmo nome e
-conteúdo diferente. Confira cada resposta e encerre somente as provas.
-Mantenha as restrições de permissões e rede durante o teste.
+Repita a verificação do sandbox para cada perfil isolado em cada PC.
+Substitua `secundaria` no caminho pelo perfil em teste. Preserve qualquer
+`config.toml` existente.
+
+Para testar o contexto das conversas, crie duas pastas descartáveis com
+um arquivo `prova.txt` em cada uma. Escreva somas diferentes nos arquivos.
+Abra as duas sessões em modo somente leitura, uma por perfil e pasta.
+Peça a cada sessão que leia o arquivo e responda com a soma. Em seguida,
+peça a ambas que adicionem 17 ao resultado anterior sem reler o arquivo.
+Confira os dois resultados de cada conversa e encerre somente as provas.
+Esse teste verifica o contexto de cada sessão. A confirmação de contas
+distintas depende da verificação dos logins acima.
 
 ## Privacidade
 
